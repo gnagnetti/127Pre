@@ -121,13 +121,13 @@ function parseCombinationLine(rawLine: string): CombinationItem | null {
   const line = rawLine.trim();
   if (!line) return null;
 
-  const httpIdx = line.indexOf('http');
+  const urlMatch = line.match(/(https?:\/\/|\/assets\/)/);
   let imageUrl: string | undefined;
   let metaPart = line;
 
-  if (httpIdx !== -1) {
-    imageUrl = normalizeImageUrl(line.slice(httpIdx));
-    metaPart = line.slice(0, httpIdx).trim();
+  if (urlMatch && urlMatch.index !== undefined) {
+    imageUrl = normalizeImageUrl(line.slice(urlMatch.index));
+    metaPart = line.slice(0, urlMatch.index).trim();
   }
 
   // Collapse tabs and multiple spaces inside metaPart
@@ -375,53 +375,81 @@ function parseObjections(raw: string): ObjectionItem[] {
   return items;
 }
 
-export function parseTrainingCsv(csvText: string): TrainingModelRow[] {
-  const records = parseSemicolonCsv(csvText);
+export interface RawTrainingRecord {
+  id?: string;
+  row_index?: number;
+  model: string;
+  color_code?: string;
+  image_url?: string;
+  style_notes_ru?: string;
+  style_notes_ka?: string;
+  style_notes_lv?: string;
+  style_notes_ua?: string;
+  style_notes_en?: string;
+  available_color_urls?: string;
+  composition?: string;
+  brochure_combinations?: string;
+  lookbook_combinations?: string;
+  lookbook_2_combinations?: string;
+  window_combinations?: string;
+  window_2_combinations?: string;
+  sales_advice_ru?: string;
+  sales_advice_ka?: string;
+  sales_advice_lv?: string;
+  sales_advice_ua?: string;
+  sales_advice_en?: string;
+  objections_ru?: string;
+  objections_ka?: string;
+  objections_lv?: string;
+  objections_ua?: string;
+  objections_en?: string;
+}
 
+export function parseTrainingRecords(records: RawTrainingRecord[]): TrainingModelRow[] {
   return records
-    .filter((rec) => Boolean(rec.DS_MODELLO && rec.DS_MODELLO.trim()))
+    .filter((rec) => Boolean(rec.model && rec.model.trim()))
     .map((rec, index) => {
-      const model = rec.DS_MODELLO.trim();
-      const idColoreZ = (rec.Id_Colore_Z || '').trim();
+      const model = rec.model.replace(/\s+/g, ' ').trim();
+      const idColoreZ = (rec.color_code || '').trim();
       const formattedColor = formatColorCode(idColoreZ);
       const displayLabel = formattedColor ? `${model} ${formattedColor}` : model;
 
-      const availableColorUrls = (rec['Colori disponibili'] || '')
+      const availableColorUrls = (rec.available_color_urls || '')
         .split('|')
         .map((u) => normalizeImageUrl(u))
         .filter((u): u is string => Boolean(u));
 
       const notes: Record<LanguageCode, string> = {
-        en: rec.NOTE_DI_STILE_EN || '',
-        ru: rec.NOTE_DI_STILE_RU || '',
-        ka: rec.NOTE_DI_STILE_KA || '',
-        lv: rec.NOTE_DI_STILE_LV || '',
-        ua: rec.NOTE_DI_STILE_UA || '',
+        en: rec.style_notes_en || '',
+        ru: rec.style_notes_ru || '',
+        ka: rec.style_notes_ka || '',
+        lv: rec.style_notes_lv || '',
+        ua: rec.style_notes_ua || '',
       };
 
       const advice: Record<LanguageCode, SalesTip[]> = {
-        en: parseSalesAdvice(rec.consigli_EN || ''),
-        ru: parseSalesAdvice(rec.consigli_ru || ''),
-        ka: parseSalesAdvice(rec.consigli_KA || ''),
-        lv: parseSalesAdvice(rec.consigli_LV || ''),
-        ua: parseSalesAdvice(rec.consigli_UA || ''),
+        en: parseSalesAdvice(rec.sales_advice_en || ''),
+        ru: parseSalesAdvice(rec.sales_advice_ru || ''),
+        ka: parseSalesAdvice(rec.sales_advice_ka || ''),
+        lv: parseSalesAdvice(rec.sales_advice_lv || ''),
+        ua: parseSalesAdvice(rec.sales_advice_ua || ''),
       };
 
       const objections: Record<LanguageCode, ObjectionItem[]> = {
-        en: parseObjections(rec.Objection_EN || ''),
-        ru: parseObjections(rec.Objection_ru || ''),
-        ka: parseObjections(rec.Objection_KA || ''),
-        lv: parseObjections(rec.Objection_LV || ''),
-        ua: parseObjections(rec.Objection_UA || ''),
+        en: parseObjections(rec.objections_en || ''),
+        ru: parseObjections(rec.objections_ru || ''),
+        ka: parseObjections(rec.objections_ka || ''),
+        lv: parseObjections(rec.objections_lv || ''),
+        ua: parseObjections(rec.objections_ua || ''),
       };
 
       const combinations = normalizeAndDeduplicateLooks(
         [
-          ...parseBrochureCombinations(rec['Abbinamenti Brochure'] || ''),
-          ...parseLookbookCombinations(rec['Abbinamenti Lookbook'] || '', 'lb1'),
-          ...parseLookbookCombinations(rec['Abbinamenti Lookbook_2'] || '', 'lb2'),
-          ...parseVetrineCombinations(rec['Abbinamenti Vetrine'] || ''),
-          ...parseVetrineCombinations(rec['Abbinamenti Vetrine2'] || ''),
+          ...parseBrochureCombinations(rec.brochure_combinations || ''),
+          ...parseLookbookCombinations(rec.lookbook_combinations || '', 'lb1'),
+          ...parseLookbookCombinations(rec.lookbook_2_combinations || '', 'lb2'),
+          ...parseVetrineCombinations(rec.window_combinations || ''),
+          ...parseVetrineCombinations(rec.window_2_combinations || ''),
         ],
         model,
         formattedColor
@@ -429,13 +457,13 @@ export function parseTrainingCsv(csvText: string): TrainingModelRow[] {
 
       return {
         id: `${model}-${idColoreZ || index}`,
-        rowIndex: index + 1,
+        rowIndex: rec.row_index ?? index + 1,
         model,
         idColoreZ,
         formattedColor,
         displayLabel,
-        imageUrl: normalizeImageUrl(rec.Url) || availableColorUrls[0] || '',
-        composition: (rec.DS_COMP_MERCEOLOGICA || '').trim(),
+        imageUrl: normalizeImageUrl(rec.image_url) || availableColorUrls[0] || '',
+        composition: (rec.composition || '').trim(),
         availableColorUrls,
         notes,
         advice,
@@ -443,4 +471,39 @@ export function parseTrainingCsv(csvText: string): TrainingModelRow[] {
         combinations,
       };
     });
+}
+
+export function parseTrainingCsv(csvText: string): TrainingModelRow[] {
+  const records = parseSemicolonCsv(csvText);
+
+  return parseTrainingRecords(
+    records.map((rec, index) => ({
+      row_index: index + 1,
+      model: rec.DS_MODELLO || '',
+      color_code: rec.Id_Colore_Z || '',
+      image_url: rec.Url || '',
+      style_notes_ru: rec.NOTE_DI_STILE_RU || '',
+      style_notes_ka: rec.NOTE_DI_STILE_KA || '',
+      style_notes_lv: rec.NOTE_DI_STILE_LV || '',
+      style_notes_ua: rec.NOTE_DI_STILE_UA || '',
+      style_notes_en: rec.NOTE_DI_STILE_EN || '',
+      available_color_urls: rec['Colori disponibili'] || '',
+      composition: rec.DS_COMP_MERCEOLOGICA || '',
+      brochure_combinations: rec['Abbinamenti Brochure'] || '',
+      lookbook_combinations: rec['Abbinamenti Lookbook'] || '',
+      lookbook_2_combinations: rec['Abbinamenti Lookbook_2'] || '',
+      window_combinations: rec['Abbinamenti Vetrine'] || '',
+      window_2_combinations: rec['Abbinamenti Vetrine2'] || '',
+      sales_advice_ru: rec.consigli_ru || '',
+      sales_advice_ka: rec.consigli_KA || '',
+      sales_advice_lv: rec.consigli_LV || '',
+      sales_advice_ua: rec.consigli_UA || '',
+      sales_advice_en: rec.consigli_EN || '',
+      objections_ru: rec.Objection_ru || '',
+      objections_ka: rec.Objection_KA || '',
+      objections_lv: rec.Objection_LV || '',
+      objections_ua: rec.Objection_UA || '',
+      objections_en: rec.Objection_EN || '',
+    }))
+  );
 }

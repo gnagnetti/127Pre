@@ -10,8 +10,10 @@ async function compressImageToLowRes(
   if (cached) return cached;
 
   try {
-    const proxyUrl = `/api/image-proxy?url=${encodeURIComponent(originalUrl)}`;
-    const response = await fetch(proxyUrl);
+    const fetchUrl = originalUrl.startsWith('/')
+      ? originalUrl
+      : `/api/image-proxy?url=${encodeURIComponent(originalUrl)}`;
+    const response = await fetch(fetchUrl);
     if (!response.ok) return null;
 
     const blob = await response.blob();

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { TRANSLATIONS } from '../i18n/translations';
+import { TRANSLATIONS, translateComposition } from '../i18n/translations';
 import type {
   ColorVariant,
   CombinationLook,
@@ -149,14 +149,10 @@ export function TrainingSheet({
     return modelOnly ? modelOnly.id : null;
   };
 
-  const translateComposition = (comp: string) => {
-    if (!comp) return '';
-    let result = comp;
-    Object.entries(t.fiberTranslations).forEach(([itFiber, localFiber]) => {
-      result = result.replace(new RegExp(`\\b${itFiber}\\b`, 'gi'), localFiber);
-    });
-    return result;
-  };
+  const translatedComposition = useMemo(
+    () => translateComposition(model.composition, t.fiberTranslations),
+    [model.composition, t.fiberTranslations]
+  );
 
   const formatLookTitle = (look: CombinationLook) => {
     if (look.source === 'brochure') {
@@ -202,6 +198,11 @@ export function TrainingSheet({
           <a href="#sec-description" className="hover:text-[#9B7E4E] transition-colors whitespace-nowrap">
             {t.sectionDescription}
           </a>
+          {translatedComposition && (
+            <a href="#sec-composition" className="hover:text-[#9B7E4E] transition-colors whitespace-nowrap">
+              {t.sectionComposition}
+            </a>
+          )}
           <a href="#sec-colours" className="hover:text-[#9B7E4E] transition-colors whitespace-nowrap">
             {t.sectionColorVariants}
           </a>
@@ -240,16 +241,6 @@ export function TrainingSheet({
             </h1>
 
             <div className="flex items-center gap-3 text-[12px] font-medium text-[#9B7E4E] tabular-nums">
-              {model.composition && (
-                <>
-                  <span className="text-[#787268] uppercase tracking-wider">
-                    {translateComposition(model.composition)}
-                  </span>
-                  <span aria-hidden="true" className="text-[#D4CEC2]">
-                    ·
-                  </span>
-                </>
-              )}
               <span>
                 {t.idLabel} #{model.rowIndex}
               </span>
@@ -282,7 +273,20 @@ export function TrainingSheet({
           </p>
         </section>
 
-        {/* Section 2: Colour Variants */}
+        {/* Section 2: Composition */}
+        {translatedComposition && (
+          <section id="sec-composition" className="mb-10 scroll-mt-6 print-break-inside-avoid">
+            <h2 className="text-[13px] font-semibold tracking-[0.14em] uppercase text-[#9B7E4E]">
+              {t.sectionComposition}
+            </h2>
+            <div className="w-12 h-[1.5px] bg-[#9B7E4E] mt-2 mb-4" />
+            <p className="text-[15px] leading-[1.7] text-[#2D2A26] tabular-nums">
+              {translatedComposition}
+            </p>
+          </section>
+        )}
+
+        {/* Section 3: Colour Variants */}
         <section id="sec-colours" className="mb-4 scroll-mt-6 print-break-inside-avoid">
           <h2 className="text-[13px] font-semibold tracking-[0.14em] uppercase text-[#9B7E4E]">
             {t.sectionColorVariants}

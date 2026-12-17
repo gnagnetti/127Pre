@@ -4,10 +4,10 @@ import { LandingPage } from './components/LandingPage';
 import { TrainingSheet } from './components/TrainingSheet';
 import { TRANSLATIONS } from './i18n/translations';
 import type { LanguageCode, TrainingModelRow } from './types/training';
-import { parseTrainingCsv } from './utils/csvParser';
+import { parseTrainingRecords, type RawTrainingRecord } from './utils/csvParser';
 import { printLowQualityPdf } from './utils/lowResPrint';
 
-const CSV_PATH = '/assets/aistudio/127Masterfile_4_3_sample_4aa3488e.csv';
+const DATASET_PATH = '/assets/training_records.json';
 
 export default function App() {
   const [models, setModels] = useState<TrainingModelRow[]>([]);
@@ -24,12 +24,12 @@ export default function App() {
     async function loadDataset() {
       try {
         setLoading(true);
-        const res = await fetch(CSV_PATH);
+        const res = await fetch(DATASET_PATH);
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
-        const text = await res.text();
-        const parsed = parseTrainingCsv(text);
+        const records = (await res.json()) as RawTrainingRecord[];
+        const parsed = parseTrainingRecords(records);
         if (!cancelled) {
           setModels(parsed);
           if (parsed.length > 0) {
