@@ -1,0 +1,6 @@
+{
+  "name": "Luisa Spagnoli — Training Material SS 2027",
+  "description": "Interactive fashion training material and lookbook sheet viewer for Luisa Spagnoli Spring Summer 2027.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
